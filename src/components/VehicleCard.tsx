@@ -1,11 +1,12 @@
 "use client";
 
-import { Trash2, Car, FileText } from "lucide-react";
+import { Trash2, Car, FileText, Download } from "lucide-react"; // Tambah icon Download
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 export interface VehicleData {
   id: string;
@@ -35,19 +36,38 @@ export function VehicleCard({ index, data, onUpdate, onRemove }: VehicleCardProp
     }
   };
 
+  // --- FITUR BARU: DOWNLOAD FOTO LOKAL ---
+  const downloadLocalFile = (file: File | null, label: string) => {
+    if (!file) return;
+    try {
+      // 1. Buat URL sementara dari file yang ada di memori browser
+      const tempUrl = URL.createObjectURL(file);
+      
+      // 2. Buat elemen link palsu untuk memicu download
+      const link = document.createElement("a");
+      link.href = tempUrl;
+      link.download = `${label}-${data.nopol || "Scan"}.jpg`; // Nama file saat didownload
+      document.body.appendChild(link);
+      link.click();
+      
+      // 3. Bersihkan memori
+      document.body.removeChild(link);
+      URL.revokeObjectURL(tempUrl);
+      
+      toast.success("Foto berhasil disimpan ke Galeri!");
+    } catch (err) {
+      console.error(err);
+      toast.error("Gagal mendownload foto.");
+    }
+  };
+
   // Handle Input Angka (Supaya ada titiknya)
   const handleCurrencyChange = (e: React.ChangeEvent<HTMLInputElement>, field: keyof VehicleData) => {
-    // 1. Ambil value, buang semua karakter selain angka
     const rawValue = e.target.value.replace(/\D/g, "");
-    
-    // 2. Convert ke integer (kalau kosong jadi 0)
     const numericValue = rawValue ? parseInt(rawValue, 10) : 0;
-    
-    // 3. Kirim angka murni ke state pusat
     onUpdate(data.id, field, numericValue);
   };
 
-  // Helper untuk menampilkan angka dengan format ribuan
   const displayCurrency = (value: number) => {
     return value > 0 ? value.toLocaleString("id-ID") : "";
   };
@@ -77,20 +97,18 @@ export function VehicleCard({ index, data, onUpdate, onRemove }: VehicleCardProp
           />
         </div>
 
-        {/* PAJAK & DENDA (DENGAN FORMAT RUPIAH) */}
+        {/* PAJAK & DENDA */}
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Label className="text-xs text-slate-500">Pajak (PKB)</Label>
             <div className="flex items-center gap-2">
               <span className="text-slate-400">Rp</span>
               <Input 
-                type="text" // Ganti text biar bisa ada titik
-                inputMode="numeric" // Biar di HP muncul keyboard angka
+                type="text" 
+                inputMode="numeric"
                 placeholder="0"
                 className="font-bold"
-                // Tampilkan format ribuan (1.000.000)
                 value={displayCurrency(data.tax)}
-                // Saat ketik, jalankan logika pembersih titik
                 onChange={(e) => handleCurrencyChange(e, "tax")}
               />
             </div>
@@ -119,7 +137,7 @@ export function VehicleCard({ index, data, onUpdate, onRemove }: VehicleCardProp
           </div>
         </div>
 
-        {/* AREA UPLOAD FOTO */}
+        {/* AREA UPLOAD FOTO (DENGAN TOMBOL DOWNLOAD) */}
         <div className="space-y-3 border-t border-dashed pt-3">
           <Label className="text-xs font-bold text-slate-500 flex items-center gap-1">
             <FileText className="h-3 w-3"/> DOKUMEN (Opsional)
@@ -128,19 +146,40 @@ export function VehicleCard({ index, data, onUpdate, onRemove }: VehicleCardProp
           {/* FOTO STNK */}
           <div className="grid w-full max-w-sm items-center gap-1.5">
             <Label htmlFor={`stnk-${data.id}`} className="text-xs">Foto STNK</Label>
-            <Input id={`stnk-${data.id}`} type="file" accept="image/*" onChange={(e) => handleFileChange(e, "photoStnk")} />
+            <div className="flex gap-2">
+                <Input id={`stnk-${data.id}`} type="file" accept="image/*" onChange={(e) => handleFileChange(e, "photoStnk")} />
+                {data.photoStnk && (
+                    <Button type="button" size="icon" variant="outline" onClick={() => downloadLocalFile(data.photoStnk, "STNK")} title="Simpan ke Galeri">
+                        <Download className="h-4 w-4 text-green-600" />
+                    </Button>
+                )}
+            </div>
           </div>
 
           {/* FOTO BPKB 1 */}
           <div className="grid w-full max-w-sm items-center gap-1.5">
             <Label htmlFor={`bpkb-${data.id}`} className="text-xs">Foto BPKB (Halaman 1)</Label>
-            <Input id={`bpkb-${data.id}`} type="file" accept="image/*" onChange={(e) => handleFileChange(e, "photoBpkb")} />
+            <div className="flex gap-2">
+                <Input id={`bpkb-${data.id}`} type="file" accept="image/*" onChange={(e) => handleFileChange(e, "photoBpkb")} />
+                {data.photoBpkb && (
+                    <Button type="button" size="icon" variant="outline" onClick={() => downloadLocalFile(data.photoBpkb, "BPKB1")} title="Simpan ke Galeri">
+                        <Download className="h-4 w-4 text-green-600" />
+                    </Button>
+                )}
+            </div>
           </div>
 
-          {/* FOTO BPKB 2 (BARU) */}
+          {/* FOTO BPKB 2 */}
           <div className="grid w-full max-w-sm items-center gap-1.5">
             <Label htmlFor={`bpkb2-${data.id}`} className="text-xs text-blue-600">Foto BPKB (Halaman 2 / Lanjutan)</Label>
-            <Input id={`bpkb2-${data.id}`} type="file" accept="image/*" onChange={(e) => handleFileChange(e, "photoBpkb2")} />
+            <div className="flex gap-2">
+                <Input id={`bpkb2-${data.id}`} type="file" accept="image/*" onChange={(e) => handleFileChange(e, "photoBpkb2")} />
+                {data.photoBpkb2 && (
+                    <Button type="button" size="icon" variant="outline" onClick={() => downloadLocalFile(data.photoBpkb2, "BPKB2")} title="Simpan ke Galeri">
+                        <Download className="h-4 w-4 text-green-600" />
+                    </Button>
+                )}
+            </div>
           </div>
 
         </div>
